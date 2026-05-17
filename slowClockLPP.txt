@@ -1,0 +1,40 @@
+`timescale 1ns / 1ps
+//////////////////////////////////////////////////////////////////////////////////
+// Company: 
+// Engineer: 
+// 
+// Create Date: 04/25/2020 05:05:13 PM
+// Design Name: 
+// Module Name: SlowClock
+// Project Name: 
+// Target Devices: 
+// Tool Versions: 
+// Description: 
+// 
+// Dependencies: 
+// 
+// Revision:
+// Revision 0.01 - File Created
+// Additional Comments:
+// 
+//////////////////////////////////////////////////////////////////////////////////
+
+
+module slowClock(clk, slowclk);
+input clk;
+output slowclk;
+
+reg slowclk = 1'b0;
+reg [27:0] counter;
+
+always@(posedge clk)
+  begin
+    counter <= counter + 1;
+    if (counter == 10000000)
+        begin
+          counter <= 0;
+          slowclk <= ~slowclk;
+        end
+  end
+
+endmodule

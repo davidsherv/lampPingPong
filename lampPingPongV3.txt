@@ -1,0 +1,135 @@
+`timescale 1ns / 1ps
+//////////////////////////////////////////////////////////////////////////////////
+// Company: Century College
+// Engineer: Tommy Hjelmgren, David Shervheim, and Sampson Romain
+// 
+// Create Date: 04/19/2026 01:26:06 PM
+// Design Name: Lamp Ping Pong
+// Module Name: lampPingPong
+// Project Name: Lamp Ping Pong Project
+// Target Devices: 
+// Tool Versions: 
+// Description: 
+// 
+// Dependencies: 
+// 
+// Revision: V3
+// Revision 0.01 - File Created
+// Additional Comments:
+//
+//////////////////////////////////////////////////////////////////////////////////
+
+
+module lampPingPong(input btnStart, btnReset, btnRight, btnLeft, clk, output reg [15:0] LED, reg [6:0] seg, reg [3:0] an);
+
+    //clocks
+    wire slowclock;
+    wire refreshclock;
+    slowClock ourslowClk(clk, slowclock);
+    refreshClock ourrefreshClk(clk, refreshclock);
+
+    //state
+    reg buttonStartPressed = 0;
+    reg direction = 0; // 0 = left, 1 = right
+
+    reg [3:0] leftScore = 0;
+    reg [3:0] rightScore = 0;
+    reg [3:0] currentScore = 0;
+
+    //states to check if left/right button was held down
+    reg prevLeft = 0;
+    reg prevRight = 0;
+
+    //initialize LED
+    initial begin
+        LED = 16'b0000_0000_0000_0000;
+        an  = 4'b1110;
+    end
+
+    always @(posedge slowclock) begin
+
+        //store previous button states; e.g. check if left/right button is being held down
+        //means either player can't hold their button down to score
+        prevLeft  <= btnLeft;
+        prevRight <= btnRight;
+
+        //start block
+        if (btnStart) begin
+            buttonStartPressed <= 1;
+            LED <= 16'b0000_0000_0000_0001;
+            direction <= 0;
+            leftScore <= 0;
+            rightScore <= 0;
+        end
+        //reset block
+        else if (btnReset) begin
+            buttonStartPressed <= 0;
+            LED <= 16'b0000_0000_0000_0000;
+            direction <= 0;
+            leftScore <= 0;
+            rightScore <= 0;
+        end
+
+        //begin if btnStart was pressed
+        if (buttonStartPressed) begin
+
+            //move left logic; if near edge, change directions
+            //reason we change direction for LED one before the LED[15] is because if at LED[14]
+            //the LED will have already shifted to LED[15], and if we change at that clock cycle, LED will go one past LED[15]
+            if (direction == 0) begin
+                LED <= LED << 1;
+                if (LED == 16'b0100_0000_0000_0000)
+                    direction <= 1;
+            end
+            //move right logic; if near edge, change directions
+            //same logic as above as to why we shift one prior to first LED
+            else begin
+                LED <= LED >> 1;
+                if (LED == 16'b0000_0000_0000_0010)
+                    direction <= 0;
+            end
+                    
+            //scoring logic for left player
+            //left player scores if button was held down when light was in LED[15] and was not previously held down
+            if (btnLeft && !prevLeft && LED == 16'b1000_0000_0000_0000) begin
+                leftScore <= leftScore + 1;
+            end
+
+            //scoring logic for right player
+            //right player scores if button was held down when light was in led[0] and was not previously held down
+            if (btnRight && !prevRight && LED == 16'b0000_0000_0000_0001) begin
+                rightScore <= rightScore + 1;
+            end
+            
+        end
+    end
+
+    //7-segment refresh; assign an[] to be active at either an[0] and an[3] quickly
+    //also assign currentScore to either leftScore or rightScore
+    always @(posedge refreshclock) begin
+        case (an)
+            4'b1110: begin an <= 4'b0111; currentScore <= leftScore; end
+            4'b0111: begin an <= 4'b1110; currentScore <= rightScore; end
+            default: an <= 4'b1110;
+        endcase
+    end
+
+    //7-segment decoder; given currentScore and which anode (0 or 3) is active, decide which segments to light up
+    //BASYS3 7-segment display is active low
+    always @(*) begin
+        case (currentScore)
+            4'd0: seg = 7'b1000000;
+            4'd1: seg = 7'b1111001;
+            4'd2: seg = 7'b0100100;
+            4'd3: seg = 7'b0110000;
+            4'd4: seg = 7'b0011001;
+            4'd5: seg = 7'b0010010;
+            4'd6: seg = 7'b0000010;
+            4'd7: seg = 7'b1111000;
+            4'd8: seg = 7'b0000000;
+            4'd9: seg = 7'b0010000;
+         default: seg = 7'b1111111;
+        endcase
+    end
+
+endmodule
